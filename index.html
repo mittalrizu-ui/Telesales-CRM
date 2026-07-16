@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kimbal Urja — Telesales Performance Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --primary:#0f4c3a; --primary-light:#16694f; --accent:#e8a33d; --bg:#f4f6f5;
+    --card:#ffffff; --text:#1e2b26; --muted:#6b7a74; --border:#e1e6e3;
+    --danger:#c0392b; --success:#1e8f5e; --warn:#c98a1f;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);}
+  .hidden{display:none !important;}
+  /* ---- Login ---- */
+  #loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--primary),var(--primary-light));}
+  .login-card{background:var(--card);padding:40px;border-radius:14px;width:340px;box-shadow:0 20px 50px rgba(0,0,0,.25);}
+  .login-card h1{font-size:19px;margin:0 0 4px;color:var(--primary);}
+  .login-card p{font-size:13px;color:var(--muted);margin:0 0 24px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em;}
+  .field input, .field select, .field textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff;color:var(--text);}
+  .field textarea{resize:vertical;min-height:60px;}
+  button{cursor:pointer;font-family:inherit;}
+  .btn-primary{background:var(--primary);color:#fff;border:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:600;width:100%;}
+  .btn-primary:hover{background:var(--primary-light);}
+  .btn-secondary{background:#fff;color:var(--primary);border:1px solid var(--primary);padding:8px 14px;border-radius:7px;font-size:13px;font-weight:600;}
+  .btn-sm{padding:6px 10px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:#fff;}
+  .btn-accent{background:var(--accent);color:#fff;border:none;}
+  .error-msg{color:var(--danger);font-size:13px;margin-top:10px;min-height:16px;}
+  .demo-hint{margin-top:18px;font-size:11px;color:var(--muted);background:#f4f6f5;padding:10px;border-radius:8px;line-height:1.6;}
+
+  /* ---- App shell ---- */
+  #appScreen{min-height:100vh;}
+  header.topbar{background:var(--primary);color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;}
+  header.topbar .brand{font-weight:700;font-size:15px;}
+  header.topbar .brand span{color:var(--accent);}
+  header.topbar .who{font-size:12px;opacity:.85;text-align:right;}
+  header.topbar .who button{margin-top:4px;background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;}
+  nav.tabs{display:flex;gap:4px;background:#fff;padding:0 20px;border-bottom:1px solid var(--border);overflow-x:auto;}
+  nav.tabs button{background:none;border:none;padding:14px 16px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;}
+  nav.tabs button.active{color:var(--primary);border-bottom-color:var(--primary);}
+  main{padding:22px;max-width:1200px;margin:0 auto;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  .cards-row{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:22px;}
+  .stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;flex:1 1 160px;}
+  .stat-card .num{font-size:24px;font-weight:700;color:var(--primary);}
+  .stat-card .label{font-size:12px;color:var(--muted);margin-top:2px;}
+
+  .section-title{font-size:15px;font-weight:700;margin:26px 0 12px;color:var(--text);display:flex;align-items:center;justify-content:space-between;}
+  .table-wrap{overflow-x:auto;border-radius:10px;}
+  table{width:100%;min-width:760px;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden;border:1px solid var(--border);}
+  th,td{padding:12px 14px;text-align:left;font-size:13px;border-bottom:1px solid var(--border);vertical-align:top;}
+  th{background:#f0f3f1;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);white-space:nowrap;}
+  tr:last-child td{border-bottom:none;}
+  tbody tr{transition:background .12s;}
+  tbody tr:hover{background:#f7f9f8;}
+  .addr-cell{white-space:normal;word-break:break-word;max-width:240px;min-width:180px;font-size:12.5px;line-height:1.45;color:var(--text);}
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+  .badge-unassigned{background:#f0e6d2;color:var(--warn);}
+  .badge-assigned{background:#dcecf5;color:#2d6ca3;}
+  .badge-qualified{background:#dcf0e4;color:var(--success);}
+  .badge-converted{background:#0f4c3a;color:#fff;}
+  .badge-notinterested{background:#f5dcdc;color:var(--danger);}
+  .badge-senttracker{background:#e3ddf5;color:#6b46c1;}
+  .badge-high{background:#dcf0e4;color:var(--success);}
+  .badge-medium{background:#faf0d6;color:var(--warn);}
+  .badge-low{background:#f5dcdc;color:var(--danger);}
+
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;background:var(--card);padding:14px;border-radius:10px;border:1px solid var(--border);}
+  .toolbar .field{margin-bottom:0;min-width:160px;flex:1;}
+
+  .charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:10px;}
+  @media(max-width:800px){.charts-row{grid-template-columns:1fr;} .stat-card{flex-basis:calc(50% - 7px);}}
+  .chart-box{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;}
+  .chart-box h4{margin:0 0 10px;font-size:13px;color:var(--muted);}
+
+  /* modal */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;}
+  .modal{background:#fff;border-radius:12px;padding:26px;width:420px;max-width:92vw;max-height:88vh;overflow:auto;}
+  .modal h3{margin:0 0 4px;font-size:16px;color:var(--primary);}
+  .modal .sub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;}
+  .modal-actions button{flex:1;}
+  .row-actions{display:flex;flex-direction:column;gap:6px;min-width:170px;}
+  .row-actions .btn-sm{width:100%;transition:background .12s,border-color .12s;}
+  .row-actions .btn-sm:hover{background:#f0f3f1;}
+  .assign-row{display:flex;gap:6px;}
+  .assign-row select{flex:1;min-width:0;padding:6px 8px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:#fff;color:var(--text);}
+  .btn-go{width:auto !important;flex-shrink:0;background:var(--primary);color:#fff;border:none !important;padding:6px 12px;}
+  .btn-go:hover{background:var(--primary-light) !important;}
+  .btn-unassign{color:var(--danger);border-color:var(--danger) !important;background:#fdecea;}
+  .btn-unassign:hover{background:#f9d9d4 !important;}
+  .toast{position:fixed;bottom:20px;right:20px;background:var(--primary);color:#fff;padding:12px 18px;border-radius:8px;font-size:13px;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.2);}
+  .empty{color:var(--muted);font-size:13px;padding:20px;text-align:center;}
+  .config-banner{background:#fdecea;border:1px solid #f3c2ba;color:var(--danger);padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:18px;}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen">
+  <div class="login-card">
+    <h1>Kimbal Urja</h1>
+    <p>Telesales Performance Tracker — sign in</p>
+
+    <div id="apiConfigBox">
+      <div class="field">
+        <label>API Web App URL</label>
+        <input id="apiUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <button class="btn-primary" onclick="saveApiUrl()">Save & Continue</button>
+      <div class="error-msg" id="apiUrlError"></div>
+      <div class="demo-hint">Paste the Web App URL from deploying Code.gs (Deploy → New deployment → Web app in the Apps Script editor). Saved only in this browser — see the setup guide for deployment steps.</div>
+    </div>
+
+    <div id="loginFields" class="hidden">
+      <div class="field">
+        <label>Name</label>
+        <input id="loginName" type="text" placeholder="e.g. Priya Sharma">
+      </div>
+      <div class="field">
+        <label>PIN</label>
+        <input id="loginPin" type="password" placeholder="4-digit PIN">
+      </div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <div class="error-msg" id="loginError"></div>
+      <div style="text-align:center;margin-top:14px;">
+        <a href="#" style="font-size:11px;color:var(--muted);" onclick="showApiConfig(); return false;">Change API connection</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="appScreen" class="hidden">
+  <header class="topbar">
+    <div class="brand">Kimbal Urja <span>CRM</span></div>
+    <div class="who">
+      <div id="whoLabel"></div>
+      <button onclick="logout()">Sign out</button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabNav"></nav>
+  <main id="mainContent"></main>
+</div>
+
+<div id="toastHost"></div>
+<div id="modalHost"></div>
+
+<script>
+/* ================= CONFIG ================= */
+// The Web App URL is entered on the login screen (not hardcoded here) and
+// remembered in this browser via localStorage, so it only needs to be set once.
+let API_URL = localStorage.getItem("kimbal_api_url") || "";
+
+function showApiConfig() {
+  document.getElementById("apiUrlInput").value = API_URL;
+  document.getElementById("apiConfigBox").classList.remove("hidden");
+  document.getElementById("loginFields").classList.add("hidden");
+  document.getElementById("apiUrlError").textContent = "";
+}
+function saveApiUrl() {
+  const val = document.getElementById("apiUrlInput").value.trim();
+  const errEl = document.getElementById("apiUrlError");
+  if (!val || val.indexOf("http") !== 0) {
+    errEl.textContent = "Paste a valid Web App URL (starts with https://).";
+    return;
+  }
+  API_URL = val;
+  localStorage.setItem("kimbal_api_url", val);
+  document.getElementById("apiConfigBox").classList.add("hidden");
+  document.getElementById("loginFields").classList.remove("hidden");
+  document.getElementById("loginName").focus();
+}
+function initLoginScreen() {
+  if (API_URL && API_URL.indexOf("http") === 0) {
+    document.getElementById("apiConfigBox").classList.add("hidden");
+    document.getElementById("loginFields").classList.remove("hidden");
+  } else {
+    document.getElementById("apiConfigBox").classList.remove("hidden");
+    document.getElementById("loginFields").classList.add("hidden");
+  }
+}
+
+/* ================= STATE ================= */
+let CURRENT_USER = null;
+let CACHE = { customers: [], users: [], kpis: null, leads: [] };
+
+/* ================= API HELPERS ================= */
+async function apiGet(action, params) {
+  if (!API_URL || API_URL.indexOf("http") !== 0) throw new Error("API_URL is not configured yet. See setup guide.");
+  const q = new URLSearchParams({ action, ...(params || {}) });
+  const res = await fetch(API_URL + "?" + q.toString());
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "Request failed");
+  return json.data;
+}
+async function apiPost(action, payload) {
+  if (!API_URL || API_URL.indexOf("http") !== 0) throw new Error("API_URL is not configured yet. See setup guide.");
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" }, // avoids CORS preflight on Apps Script
+    body: JSON.stringify({ action, ...(payload || {}) })
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "Request failed");
+  return json.data;
+}
+
+/* ================= UTIL ================= */
+function toast(msg, isError) {
+  const host = document.getElementById("toastHost");
+  const el = document.createElement("div");
+  el.className = "toast";
+  if (isError) el.style.background = "#c0392b";
+  el.textContent = msg;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+function closeModal() { document.getElementById("modalHost").innerHTML = ""; }
+function statusBadge(status) {
+  const map = { "Unassigned":"badge-unassigned","Assigned":"badge-assigned","Qualified Lead":"badge-qualified","Converted":"badge-converted","Not Interested":"badge-notinterested","Sent to Tracker":"badge-senttracker" };
+  return `<span class="badge ${map[status]||'badge-assigned'}">${status||''}</span>`;
+}
+function fmtDate(v) {
+  if (!v) return '';
+  const s = String(v);
+  return s.length >= 10 ? s.slice(0, 10) : s;
+}
+// Display-only rename: the stored Role value in the Sheet is still "Telecaller" (so existing
+// logins keep working), but everywhere the role is shown to a user it should read "Telesales".
+function roleLabel(role) {
+  return role === "Telecaller" ? "Telesales" : role;
+}
+// Last call outcome, shown right under the customer's name in the list so telecallers/admins can
+// track engagement without a separate column or opening each customer's call history.
+function callOutcomeBadge(c) {
+  if (!c.LastCallOutcome) return `<div style="margin-top:4px;"><span style="color:var(--muted);font-size:11px;">No calls yet</span></div>`;
+  const map = { "Connected":"badge-qualified", "Not Connected":"badge-medium", "Callback Requested":"badge-medium", "No Answer":"badge-medium", "Busy":"badge-medium", "Switched Off":"badge-notinterested", "Wrong Number":"badge-notinterested" };
+  let html = `<div style="margin-top:4px;"><span class="badge ${map[c.LastCallOutcome]||'badge-assigned'}" style="font-size:10px;padding:2px 7px;">${c.LastCallOutcome}</span>`;
+  if (c.LastCallDate) html += `<span style="font-size:11px;color:var(--muted);margin-left:5px;">${fmtDate(c.LastCallDate)}</span>`;
+  if (c.NextFollowUpDate) html += `<div style="font-size:11px;color:var(--warn);margin-top:2px;">Follow-up: ${fmtDate(c.NextFollowUpDate)}</div>`;
+  html += `</div>`;
+  return html;
+}
+function engBadge(level) {
+  const map = { "High":"badge-high","Medium":"badge-medium","Low":"badge-low" };
+  return level ? `<span class="badge ${map[level]||''}">${level}</span>` : '';
+}
+
+/* ================= LOGIN / LOGOUT ================= */
+async function doLogin() {
+  const name = document.getElementById("loginName").value.trim();
+  const pin = document.getElementById("loginPin").value.trim();
+  const errEl = document.getElementById("loginError");
+  errEl.textContent = "";
+  if (!name || !pin) { errEl.textContent = "Enter both name and PIN."; return; }
+  try {
+    const user = await apiGet("login", { name, pin });
+    CURRENT_USER = user;
+    document.getElementById("loginScreen").classList.add("hidden");
+    document.getElementById("appScreen").classList.remove("hidden");
+    document.getElementById("whoLabel").textContent = `${user.name} · ${roleLabel(user.role)}`;
+    buildNav();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+function logout() {
+  CURRENT_USER = null;
+  document.getElementById("appScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.getElementById("loginName").value = "";
+  document.getElementById("loginPin").value = "";
+}
+
+/* ================= NAV ================= */
+function buildNav() {
+  const nav = document.getElementById("tabNav");
+  let tabs = [];
+  if (CURRENT_USER.role === "Admin") tabs = [["kpi","KPI Dashboard"],["customers","Customers"],["pipeline","Sales Pipeline"],["users","Team"]];
+  if (CURRENT_USER.role === "Telecaller") tabs = [["mycustomers","My Customers"],["mykpi","My Performance"]];
+  // Sales Rep role was retired — Sales Pipeline is now an Admin-only tab (see "pipeline" above).
+
+  nav.innerHTML = tabs.map((t,i) => `<button data-tab="${t[0]}" class="${i===0?'active':''}" onclick="switchTab('${t[0]}')">${t[1]}</button>`).join("");
+  document.getElementById("mainContent").innerHTML = tabs.map((t,i) => `<div class="panel ${i===0?'active':''}" id="panel-${t[0]}"></div>`).join("");
+  switchTab(tabs[0][0]);
+}
+function switchTab(tab) {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + tab));
+  const loaders = {
+    kpi: loadAdminKPI, customers: loadAdminCustomers, users: loadAdminUsers, pipeline: loadAdminPipeline,
+    mycustomers: loadMyCustomers, mykpi: loadMyKPI
+  };
+  if (loaders[tab]) loaders[tab]();
+}
+
+/* ================= ADMIN: KPI DASHBOARD ================= */
+async function loadAdminKPI() {
+  const panel = document.getElementById("panel-kpi");
+  panel.innerHTML = `<div class="empty">Loading KPIs…</div>`;
+  try {
+    const kpi = await apiGet("getKPIs", { role: "Admin" });
+    CACHE.kpis = kpi;
+    const totalCalls = kpi.telecallers.reduce((s,t)=>s+t.callsMade,0);
+    const totalLeads = kpi.telecallers.reduce((s,t)=>s+t.leadsGenerated,0);
+    const totalWon = kpi.salesPipeline.won;
+
+    panel.innerHTML = `
+      <div class="cards-row">
+        <div class="stat-card"><div class="num">${totalCalls}</div><div class="label">Total Calls Made</div></div>
+        <div class="stat-card"><div class="num">${totalLeads}</div><div class="label">Leads Generated</div></div>
+        <div class="stat-card"><div class="num">${totalWon}</div><div class="label">Deals Won</div></div>
+        <div class="stat-card"><div class="num">${kpi.existingCustomerSatisfaction.avgRating || '—'}</div><div class="label">Avg Customer Rating (1-5)</div></div>
+        <div class="stat-card"><div class="num">${kpi.existingCustomerSatisfaction.openIssues}</div><div class="label">Open Service Issues</div></div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-box"><h4>Calls Made per Telesales</h4><canvas id="chartCalls"></canvas></div>
+        <div class="chart-box"><h4>Lead Conversion Rate (%)</h4><canvas id="chartConv"></canvas></div>
+      </div>
+
+      <div class="section-title">Telesales Performance</div>
+      <table><thead><tr>
+        <th>Name</th><th>Region</th><th>Assigned</th><th>Calls</th><th>Connect %</th>
+        <th>Leads</th><th>Conv %</th><th>Avg Engagement</th><th>Existing Cust. Avg Rating</th>
+      </tr></thead><tbody>
+        ${kpi.telecallers.map(t => `<tr>
+          <td>${t.name}</td><td>${t.region}</td><td>${t.assignedCustomers}</td><td>${t.callsMade}</td>
+          <td>${t.connectRate}%</td><td>${t.leadsGenerated}</td><td>${t.leadConversionRate}%</td>
+          <td>${t.avgEngagementScore}/3</td><td>${t.avgExistingCustomerRating || '—'}</td>
+        </tr>`).join("") || `<tr><td colspan="9" class="empty">No Telesales found</td></tr>`}
+      </tbody></table>
+
+      <div class="section-title">Sales Pipeline Summary <span style="font-size:12px;font-weight:400;color:var(--muted);">See the "Sales Pipeline" tab for the full list</span></div>
+      <div class="cards-row">
+        <div class="stat-card"><div class="num">${kpi.salesPipeline.total}</div><div class="label">Total Leads</div></div>
+        <div class="stat-card"><div class="num">${kpi.salesPipeline.open}</div><div class="label">Open</div></div>
+        <div class="stat-card"><div class="num">${kpi.salesPipeline.won}</div><div class="label">Won</div></div>
+        <div class="stat-card"><div class="num">${kpi.salesPipeline.lost}</div><div class="label">Lost</div></div>
+      </div>
+    `;
+
+    new Chart(document.getElementById("chartCalls"), {
+      type: "bar",
+      data: { labels: kpi.telecallers.map(t=>t.name), datasets: [{ label:"Calls Made", data: kpi.telecallers.map(t=>t.callsMade), backgroundColor:"#16694f" }] },
+      options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+    });
+    new Chart(document.getElementById("chartConv"), {
+      type: "bar",
+      data: { labels: kpi.telecallers.map(t=>t.name), datasets: [{ label:"Conversion %", data: kpi.telecallers.map(t=>t.leadConversionRate), backgroundColor:"#e8a33d" }] },
+      options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, max:100}} }
+    });
+  } catch (e) {
+    panel.innerHTML = `<div class="config-banner">Couldn't load KPIs: ${e.message}</div>`;
+  }
+}
+
+/* ================= ADMIN: CUSTOMERS ================= */
+async function loadAdminCustomers() {
+  const panel = document.getElementById("panel-customers");
+  panel.innerHTML = `<div class="empty">Loading customers…</div>`;
+  try {
+    const [customers, users] = await Promise.all([apiGet("getCustomers", { role: "Admin" }), apiGet("getUsers", {})]);
+    CACHE.customers = customers; CACHE.users = users;
+    const telecallers = users.filter(u => u.Role === "Telecaller");
+
+    const total = customers.length;
+    const assignedCount = customers.filter(c => c.AssignedTelecallerID).length;
+    const unassignedCount = total - assignedCount;
+    const newLeads = customers.filter(c => c.CustomerType === "New Lead").length;
+    const existingCust = customers.filter(c => c.CustomerType === "Existing Customer").length;
+    const qualified = customers.filter(c => c.Status === "Qualified Lead").length;
+    const regionsCovered = new Set(customers.map(c => c.Region).filter(Boolean)).size;
+
+    const regionOptions = [...new Set(customers.map(c => c.Region).filter(Boolean))].sort();
+    const statusOptions = [...new Set(customers.map(c => c.Status).filter(Boolean))].sort();
+
+    panel.innerHTML = `
+      <div class="cards-row">
+        <div class="stat-card"><div class="num">${total}</div><div class="label">Total Customers</div></div>
+        <div class="stat-card"><div class="num">${unassignedCount}</div><div class="label">Unassigned</div></div>
+        <div class="stat-card"><div class="num">${assignedCount}</div><div class="label">Assigned</div></div>
+        <div class="stat-card"><div class="num">${newLeads}</div><div class="label">New Leads</div></div>
+        <div class="stat-card"><div class="num">${existingCust}</div><div class="label">Existing Customers</div></div>
+        <div class="stat-card"><div class="num">${qualified}</div><div class="label">Qualified Leads</div></div>
+        <div class="stat-card"><div class="num">${regionsCovered}</div><div class="label">Regions Covered</div></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn-secondary" onclick="openBulkUploadModal()">⭱ Bulk Upload (Excel/CSV)</button>
+        <button class="btn-secondary" onclick="fillTownDistrict()">📍 Fill Town/District from Address</button>
+        <button class="btn-secondary" onclick="fillRegion()">🧭 Auto-fill Region from Address</button>
+        <button class="btn-secondary" onclick="fillState()">🗺️ Auto-fill State from Address</button>
+        <button class="btn-secondary" onclick="openDuplicateIdCheckModal()">🔍 Check Duplicate IDs</button>
+        <button class="btn-accent" style="border-radius:7px;padding:9px 16px;font-size:13px;font-weight:600;" onclick="openAddCustomerModal()">+ Add Customer</button>
+      </div>
+      <div class="toolbar" style="margin-top:-4px;">
+        <div class="field" style="min-width:220px;">
+          <label>Search</label>
+          <input id="custFilterSearch" placeholder="Name, phone, or town…" oninput="applyCustomerFilters()">
+        </div>
+        <div class="field">
+          <label>Region</label>
+          <select id="custFilterRegion" onchange="applyCustomerFilters()">
+            <option value="">All Regions</option>
+            ${regionOptions.map(r => `<option value="${escapeAttr(r)}">${r}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="custFilterStatus" onchange="applyCustomerFilters()">
+            <option value="">All Statuses</option>
+            ${statusOptions.map(s => `<option value="${escapeAttr(s)}">${s}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Type</label>
+          <select id="custFilterType" onchange="applyCustomerFilters()">
+            <option value="">All Types</option>
+            <option value="New Lead">New Lead</option>
+            <option value="Existing Customer">Existing Customer</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Assigned To</label>
+          <select id="custFilterAssigned" onchange="applyCustomerFilters()">
+            <option value="">All</option>
+            <option value="__unassigned__">Unassigned</option>
+            ${telecallers.map(t => `<option value="${t.UserID}">${t.Name}</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn-secondary" onclick="resetCustomerFilters()">✕ Reset Filters</button>
+      </div>
+      <div id="bulkAssignBar" class="toolbar" style="display:none;margin-top:-4px;background:#eef6f1;border-color:var(--primary-light);align-items:center;">
+        <div style="font-size:13px;font-weight:600;color:var(--primary);white-space:nowrap;" id="bulkSelectedCount"></div>
+        <div class="field" style="min-width:200px;margin-left:auto;">
+          <label>Assign selected to</label>
+          <select id="bulkAssignSelect">
+            <option value="">Choose a Telesales…</option>
+            ${telecallers.map(t=>`<option value="${t.UserID}">${t.Name}${t.Region ? ' (' + t.Region.split(',').filter(Boolean).join('/') + ')' : ''}</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn-accent" style="border-radius:7px;padding:9px 16px;font-size:13px;font-weight:600;" onclick="bulkAssignSelected()">Assign Selected</button>
+        <button class="btn-secondary" onclick="clearCustomerSelection()">Clear Selection</button>
+      </div>
+      <div id="custFilterCount" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+      <div class="table-wrap"><table><thead><tr>
+        <th style="width:36px;"><input type="checkbox" id="custSelectAll" onchange="toggleSelectAllVisible(this.checked)" title="Select all shown"></th>
+        <th>Name</th><th>Region</th><th>Town</th><th>District</th><th>State</th><th>Address</th><th>Type</th><th>Contact</th><th>Status</th><th>Assigned To</th><th>Actions</th>
+      </tr></thead><tbody id="custTableBody"></tbody></table></div>
+    `;
+    applyCustomerFilters();
+  } catch (e) {
+    panel.innerHTML = `<div class="config-banner">Couldn't load customers: ${e.message}</div>`;
+  }
+}
+
+let SELECTED_CUSTOMER_IDS = new Set();
+// The currently filtered/rendered customer list, in on-screen order — used by fillDownRegion() to
+// know which rows are "below" a given row and whether they're still blank.
+let CURRENT_CUSTOMER_VIEW = [];
+
+// Only the Telesales whose covered regions (their Region cell, comma-separated) include this
+// customer's Region should show up as an option to assign them to — e.g. if Priya and Rohit both
+// cover "North" and a customer's Region is "North", only Priya and Rohit appear, not the whole
+// team. If the customer has no Region set yet, we can't filter, so everyone is shown.
+function telecallersForRegion(region, telecallers) {
+  const r = (region || "").toString().trim().toLowerCase();
+  if (!r) return telecallers;
+  return telecallers.filter(t => (t.Region || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean).includes(r));
+}
+
+function renderCustomerRows(list, telecallers) {
+  return list.map(c => `<tr>
+    <td><input type="checkbox" class="cust-row-checkbox" value="${c.CustomerID}" ${SELECTED_CUSTOMER_IDS.has(c.CustomerID) ? 'checked' : ''} onchange="toggleCustomerSelect('${c.CustomerID}', this.checked)"></td>
+    <td>${c.CustomerName}${callOutcomeBadge(c)}</td>
+    <td class="region-cell">
+      <div style="display:flex;align-items:center;gap:3px;">
+        <input type="text" class="region-input" style="width:66px;padding:3px 5px;font-size:12px;" value="${escapeAttr(c.Region||'')}" placeholder="—" onchange="saveRegionInline('${c.CustomerID}', this.value)">
+        <button class="btn-sm" style="padding:2px 6px;" title="Fill this value down into the blank rows below (Excel-style)" onclick="fillDownRegion('${c.CustomerID}')">⬇</button>
+      </div>
+    </td>
+    <td>${c.Town || '—'}</td>
+    <td>${c.District || '—'}</td>
+    <td class="region-cell">
+      <div style="display:flex;align-items:center;gap:3px;">
+        <input type="text" class="region-input" style="width:82px;padding:3px 5px;font-size:12px;" value="${escapeAttr(c.State||'')}" placeholder="—" onchange="saveStateInline('${c.CustomerID}', this.value)">
+        <button class="btn-sm" style="padding:2px 6px;" title="Fill this value down into the blank rows below (Excel-style)" onclick="fillDownState('${c.CustomerID}')">⬇</button>
+      </div>
+    </td>
+    <td class="addr-cell">${c.Address || '—'}</td>
+    <td>${c.CustomerType}</td>
+    <td>${c.ContactPerson||''}<br><span style="color:var(--muted)">${c.Phone||''}</span></td>
+    <td>${statusBadge(c.Status)}</td>
+    <td>${telecallers.find(t=>t.UserID===c.AssignedTelecallerID)?.Name || '—'}</td>
+    <td class="row-actions">
+      <div class="assign-row">
+        <select id="assign-${c.CustomerID}">
+          <option value="">Assign to…</option>
+          ${(() => { const m = telecallersForRegion(c.Region, telecallers); return m.length
+            ? m.map(t=>`<option value="${t.UserID}">${t.Name}${t.Region ? ' (' + t.Region.split(',').filter(Boolean).join('/') + ')' : ''}</option>`).join("")
+            : `<option value="" disabled>No Telesales covers "${c.Region}"</option>`; })()}
+        </select>
+        <button class="btn-sm btn-go" onclick="assignOne('${c.CustomerID}')">Go</button>
+      </div>
+      ${c.AssignedTelecallerID ? `<button class="btn-sm btn-unassign" onclick="unassignCustomerRow('${c.CustomerID}','${escapeQ(c.CustomerName)}')">Unassign</button>` : ""}
+    </td>
+  </tr>`).join("") || `<tr><td colspan="12" class="empty">No customers match these filters</td></tr>`;
+}
+
+// Re-filters the already-loaded customer list client-side (no server round trip) and re-renders
+// just the table body + the "Showing X of Y" count. KPI cards above always reflect the full,
+// unfiltered list.
+function applyCustomerFilters() {
+  const customers = CACHE.customers || [];
+  const telecallers = (CACHE.users || []).filter(u => u.Role === "Telecaller");
+  const search = (document.getElementById("custFilterSearch")?.value || "").trim().toLowerCase();
+  const region = document.getElementById("custFilterRegion")?.value || "";
+  const status = document.getElementById("custFilterStatus")?.value || "";
+  const type = document.getElementById("custFilterType")?.value || "";
+  const assigned = document.getElementById("custFilterAssigned")?.value || "";
+
+  const filtered = customers.filter(c => {
+    if (search) {
+      const hay = `${c.CustomerName||''} ${c.Phone||''} ${c.Town||''}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    if (region && c.Region !== region) return false;
+    if (status && c.Status !== status) return false;
+    if (type && c.CustomerType !== type) return false;
+    if (assigned === "__unassigned__" && c.AssignedTelecallerID) return false;
+    if (assigned && assigned !== "__unassigned__" && String(c.AssignedTelecallerID) !== assigned) return false;
+    return true;
+  });
+
+  CURRENT_CUSTOMER_VIEW = filtered;
+  const body = document.getElementById("custTableBody");
+  if (body) body.innerHTML = renderCustomerRows(filtered, telecallers);
+  const countEl = document.getElementById("custFilterCount");
+  if (countEl) countEl.textContent = `Showing ${filtered.length} of ${customers.length} customers`;
+
+  const selectAllEl = document.getElementById("custSelectAll");
+  if (selectAllEl) {
+    selectAllEl.checked = filtered.length > 0 && filtered.every(c => SELECTED_CUSTOMER_IDS.has(c.CustomerID));
+  }
+  updateBulkAssignBar();
+}
+
+function resetCustomerFilters() {
+  const ids = ["custFilterSearch","custFilterRegion","custFilterStatus","custFilterType","custFilterAssigned"];
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  applyCustomerFilters();
+}
+
+/* ---- Region: inline edit + Excel-style fill down ---- */
+// Saves a single customer's Region as typed into the inline input. Updates the row's value in
+// CACHE.customers in place (no full reload) so the count/KPI cards stay accurate without losing
+// scroll position or re-rendering the whole table.
+async function saveRegionInline(customerId, value) {
+  const region = (value || "").trim();
+  try {
+    await apiPost("updateCustomerRegion", { customerId, region });
+    const c = (CACHE.customers || []).find(x => x.CustomerID === customerId);
+    if (c) c.Region = region;
+    const v = (CURRENT_CUSTOMER_VIEW || []).find(x => x.CustomerID === customerId);
+    if (v) v.Region = region;
+    toast("Region saved");
+  } catch (e) { toast(e.message, true); }
+}
+
+// Excel-style fill down: takes the Region value currently sitting in this row, then copies it into
+// every row directly below it (in the currently filtered/sorted order shown on screen) that still
+// has a blank Region — stopping as soon as it reaches a row that already has one, just like
+// Excel/Sheets "fill blanks down".
+async function fillDownRegion(customerId) {
+  const view = CURRENT_CUSTOMER_VIEW || [];
+  const idx = view.findIndex(c => c.CustomerID === customerId);
+  if (idx === -1) return;
+  const value = (view[idx].Region || "").toString().trim();
+  if (!value) { toast("Type a Region into this row first, then click Fill Down", true); return; }
+
+  const targets = [];
+  for (let i = idx + 1; i < view.length; i++) {
+    if ((view[i].Region || "").toString().trim()) break;
+    targets.push(view[i].CustomerID);
+  }
+  if (!targets.length) { toast("No blank rows below to fill", true); return; }
+  if (!confirm(`Fill "${value}" down into ${targets.length} blank row(s) below?`)) return;
+
+  try {
+    const r = await apiPost("bulkSetRegion", { customerIds: targets, region: value });
+    targets.forEach(id => {
+      const c = (CACHE.customers || []).find(x => x.CustomerID === id);
+      if (c) c.Region = value;
+    });
+    toast(`Filled Region into ${r.updatedCount} row(s)`);
+    applyCustomerFilters();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---- State: inline edit + Excel-style fill down (same pattern as Region above) ---- */
+async function saveStateInline(customerId, value) {
+  const state = (value || "").trim();
+  try {
+    await apiPost("updateCustomerState", { customerId, state });
+    const c = (CACHE.customers || []).find(x => x.CustomerID === customerId);
+    if (c) c.State = state;
+    const v = (CURRENT_CUSTOMER_VIEW || []).find(x => x.CustomerID === customerId);
+    if (v) v.State = state;
+    toast("State saved");
+  } catch (e) { toast(e.message, true); }
+}
+
+async function fillDownState(customerId) {
+  const view = CURRENT_CUSTOMER_VIEW || [];
+  const idx = view.findIndex(c => c.CustomerID === customerId);
+  if (idx === -1) return;
+  const value = (view[idx].State || "").toString().trim();
+  if (!value) { toast("Type a State into this row first, then click Fill Down", true); return; }
+
+  const targets = [];
+  for (let i = idx + 1; i < view.length; i++) {
+    if ((view[i].State || "").toString().trim()) break;
+    targets.push(view[i].CustomerID);
+  }
+  if (!targets.length) { toast("No blank rows below to fill", true); return; }
+  if (!confirm(`Fill "${value}" down into ${targets.length} blank row(s) below?`)) return;
+
+  try {
+    const r = await apiPost("bulkSetState", { customerIds: targets, state: value });
+    targets.forEach(id => {
+      const c = (CACHE.customers || []).find(x => x.CustomerID === id);
+      if (c) c.State = value;
+    });
+    toast(`Filled State into ${r.updatedCount} row(s)`);
+    applyCustomerFilters();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---- Multi-select + bulk assign ---- */
+function toggleCustomerSelect(customerId, checked) {
+  if (checked) SELECTED_CUSTOMER_IDS.add(customerId); else SELECTED_CUSTOMER_IDS.delete(customerId);
+  const selectAllEl = document.getElementById("custSelectAll");
+  if (selectAllEl) {
+    const boxes = document.querySelectorAll(".cust-row-checkbox");
+    selectAllEl.checked = boxes.length > 0 && Array.from(boxes).every(cb => cb.checked);
+  }
+  updateBulkAssignBar();
+}
+
+function toggleSelectAllVisible(checked) {
+  document.querySelectorAll(".cust-row-checkbox").forEach(cb => {
+    cb.checked = checked;
+    if (checked) SELECTED_CUSTOMER_IDS.add(cb.value); else SELECTED_CUSTOMER_IDS.delete(cb.value);
+  });
+  updateBulkAssignBar();
+}
+
+function updateBulkAssignBar() {
+  const bar = document.getElementById("bulkAssignBar");
+  const countEl = document.getElementById("bulkSelectedCount");
+  if (!bar || !countEl) return;
+  const n = SELECTED_CUSTOMER_IDS.size;
+  bar.style.display = n > 0 ? "flex" : "none";
+  countEl.textContent = `${n} customer${n === 1 ? '' : 's'} selected`;
+
+  // Rebuild the "Assign selected to" options to only show Telesales covering the region(s) of the
+  // customers currently selected — same rule as the per-row Assign dropdown. If the selection spans
+  // more than one region, anyone covering at least one of those regions is shown (rather than
+  // blocking the bulk action entirely); if none of the selected customers have a Region set, we
+  // can't filter, so everyone is shown.
+  const sel = document.getElementById("bulkAssignSelect");
+  if (sel && n > 0) {
+    const telecallers = (CACHE.users || []).filter(u => u.Role === "Telecaller");
+    const selectedCustomers = (CACHE.customers || []).filter(c => SELECTED_CUSTOMER_IDS.has(c.CustomerID));
+    const regions = [...new Set(selectedCustomers.map(c => (c.Region || "").toString().trim()).filter(Boolean))];
+    const matched = regions.length === 0 ? telecallers : telecallers.filter(t => {
+      const covers = (t.Region || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+      return regions.some(r => covers.includes(r.toLowerCase()));
+    });
+    const prevValue = sel.value;
+    sel.innerHTML = `<option value="">Choose a Telesales…</option>` +
+      matched.map(t => `<option value="${t.UserID}">${t.Name}${t.Region ? ' (' + t.Region.split(',').filter(Boolean).join('/') + ')' : ''}</option>`).join("") +
+      (matched.length === 0 ? `<option value="" disabled>No Telesales covers ${regions.join('/')}</option>` : "");
+    if (Array.from(sel.options).some(o => o.value === prevValue)) sel.value = prevValue;
+  }
+}
+
+function clearCustomerSelection() {
+  SELECTED_CUSTOMER_IDS.clear();
+  document.querySelectorAll(".cust-row-checkbox").forEach(cb => cb.checked = false);
+  const selectAllEl = document.getElementById("custSelectAll");
+  if (selectAllEl) selectAllEl.checked = false;
+  updateBulkAssignBar();
+}
+
+async function bulkAssignSelected() {
+  const sel = document.getElementById("bulkAssignSelect");
+  if (!sel.value) { toast("Pick a Telesales first", true); return; }
+  const ids = Array.from(SELECTED_CUSTOMER_IDS);
+  if (!ids.length) { toast("No customers selected", true); return; }
+  const telecallerName = sel.options[sel.selectedIndex].text;
+  if (!confirm(`Assign ${ids.length} customer(s) to ${telecallerName}?`)) return;
+  try {
+    const r = await apiPost("bulkAssignByIds", { customerIds: ids, telecallerId: sel.value });
+    toast(`Assigned ${r.assignedCount} customer(s) to ${telecallerName}`);
+    SELECTED_CUSTOMER_IDS.clear();
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+async function assignOne(customerId) {
+  const sel = document.getElementById("assign-" + customerId);
+  if (!sel.value) { toast("Pick a Telesales first", true); return; }
+  try {
+    await apiPost("assignCustomer", { customerId, telecallerId: sel.value });
+    toast("Customer assigned");
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+async function unassignCustomerRow(customerId, name) {
+  if (!confirm(`Unassign ${name}? They will move back to Unassigned status.`)) return;
+  try {
+    await apiPost("unassignCustomer", { customerId });
+    toast("Customer unassigned");
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+// One-time (repeatable) cleanup: guesses blank Town/District from each customer's Address text
+// and saves the guesses into the sheet. Best-effort only — never touches a Town/District that's
+// already filled in, but a guess can still be wrong (e.g. picking up a state name instead of a
+// real district), so it's worth spot-checking the list afterwards.
+async function fillTownDistrict() {
+  if (!confirm("Guess blank Town/District from each customer's Address and save it to the sheet?\n\nThis only fills in fields that are currently empty — it will never overwrite a Town or District you've already set. Guesses are best-effort and may occasionally be off, so it's worth a quick scan afterward.")) return;
+  try {
+    const r = await apiPost("fillTownDistrictFromAddress", {});
+    toast(`Filled ${r.updatedCount} customer(s). ${r.skippedNoAddressCount} had no Address, ${r.skippedNoMatchCount} couldn't be guessed.`);
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+// One-time (repeatable) cleanup: guesses blank Region (North/South/East/West/Central/Northeast)
+// from each customer's Address text by matching a state name, and saves the guess into the sheet.
+// Best-effort only — never touches a Region that's already filled in.
+async function fillRegion() {
+  if (!confirm("Guess blank Region from each customer's Address and save it to the sheet?\n\nThis matches a state name in the Address to a zone (North/South/East/West/Central/Northeast). It only fills in Region fields that are currently empty — it will never overwrite a Region you've already set.")) return;
+  try {
+    const r = await apiPost("fillRegionFromAddress", {});
+    toast(`Filled ${r.updatedCount} customer(s). ${r.skippedNoAddressCount} had no Address, ${r.skippedNoMatchCount} couldn't be guessed.`);
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+// One-time (repeatable) cleanup: guesses blank State from each customer's Address text by
+// matching a state/UT name, and saves the guess into the sheet. Best-effort only — never touches
+// a State that's already filled in.
+async function fillState() {
+  if (!confirm("Guess blank State from each customer's Address and save it to the sheet?\n\nThis matches a state name (e.g. \"Maharashtra\") in the Address text. It only fills in State fields that are currently empty — it will never overwrite a State you've already set.")) return;
+  try {
+    const r = await apiPost("fillStateFromAddress", {});
+    toast(`Filled ${r.updatedCount} customer(s). ${r.skippedNoAddressCount} had no Address, ${r.skippedNoMatchCount} couldn't be guessed.`);
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---- Duplicate CustomerID check + repair ---- */
+async function openDuplicateIdCheckModal() {
+  document.getElementById("modalHost").innerHTML = `<div class="modal-overlay"><div class="modal"><h3>Checking for duplicate Customer IDs…</h3><div class="sub">Scanning the sheet — this may take a moment for large lists.</div></div></div>`;
+  try {
+    const r = await apiGet("findDuplicateCustomerIds", {});
+    renderDuplicateIdModal(r);
+  } catch (e) {
+    toast(e.message, true);
+    closeModal();
+  }
+}
+
+function renderDuplicateIdModal(r) {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal" style="width:520px;">
+      <h3>Duplicate Customer ID Check</h3>
+      <div class="sub">${r.totalCustomers} total customers scanned</div>
+      ${r.duplicatedIdCount === 0 ? `
+        <div class="config-banner" style="background:#dcf0e4;border-color:#b7e0c5;color:var(--success);">No duplicate Customer IDs found — every customer has a unique ID.</div>
+        <div class="modal-actions"><button class="btn-primary" onclick="closeModal()">Close</button></div>
+      ` : `
+        <div class="config-banner">Found <b>${r.duplicatedIdCount}</b> Customer ID(s) shared by more than one customer (${r.duplicatedCustomerRowCount} rows total). This is why the wrong customer can show up in places like the Sales pipeline or assignment list.<br><br>
+        Affected records: ${r.affected.callActivity} call log(s), ${r.affected.leadFeedback} lead feedback entr${r.affected.leadFeedback===1?'y':'ies'}, ${r.affected.salesPipeline} sales pipeline lead(s), ${r.affected.existingFeedback} service feedback entr${r.affected.existingFeedback===1?'y':'ies'}.<br><br>
+        Sample duplicated IDs: ${r.sampleIds.join(', ')}</div>
+        <div class="sub">Fixing this gives every duplicate customer row a new, unique ID (the earliest one keeps its original ID). It will also flag any historical call/feedback/pipeline entries tied to an affected ID so you can double-check they're linked to the right customer — those links are not changed automatically.</div>
+        <div class="modal-actions">
+          <button class="btn-secondary" onclick="closeModal()">Not Now</button>
+          <button class="btn-primary" onclick="runDuplicateIdRepair()">Fix Duplicate IDs</button>
+        </div>
+      `}
+    </div></div>`;
+}
+
+async function runDuplicateIdRepair() {
+  if (!confirm("This will assign new unique IDs to duplicate customer rows. It cannot be undone. Continue?")) return;
+  document.getElementById("modalHost").innerHTML = `<div class="modal-overlay"><div class="modal"><h3>Fixing duplicate IDs…</h3><div class="sub">Please wait, this may take a moment for a large list.</div></div></div>`;
+  try {
+    const r = await apiPost("renumberDuplicateCustomerIds", {});
+    const flaggedHtml = r.flaggedForReview.length
+      ? `<div class="sub" style="margin-top:10px;">${r.flaggedForReview.length} historical record(s) reference a formerly-shared ID and are worth a manual double-check in the Sheet:</div>
+         <div style="max-height:180px;overflow:auto;font-size:12px;border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;">
+           ${r.flaggedForReview.map(f => `${f.sheet} ${f.rowId} — CustomerID ${f.customerId} (currently ${f.currentCustomerName})`).join('<br>')}
+         </div>`
+      : `<div class="sub" style="margin-top:10px;">No historical records needed manual review.</div>`;
+    document.getElementById("modalHost").innerHTML = `
+      <div class="modal-overlay"><div class="modal" style="width:520px;">
+        <h3>Duplicate IDs Fixed</h3>
+        <div class="sub">${r.renamedCount} customer row(s) were given a new unique ID.</div>
+        ${flaggedHtml}
+        <div class="modal-actions"><button class="btn-primary" onclick="closeModal(); loadAdminCustomers();">Done</button></div>
+      </div></div>`;
+  } catch (e) { toast(e.message, true); }
+}
+function openAddCustomerModal() {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Add Customer</h3>
+      <div class="sub">Adds to the master list as Unassigned</div>
+      <div class="field"><label>Customer Name</label><input id="ac_name"></div>
+      <div class="field"><label>Region</label><input id="ac_region" placeholder="North / South / West..."></div>
+      <div class="field"><label>Contact Person</label><input id="ac_contact"></div>
+      <div class="field"><label>Phone</label><input id="ac_phone"></div>
+      <div class="field"><label>Email</label><input id="ac_email"></div>
+      <div class="field"><label>Town</label><input id="ac_town" placeholder="e.g. Andheri"></div>
+      <div class="field"><label>District</label><input id="ac_district" placeholder="e.g. Mumbai Suburban"></div>
+      <div class="field"><label>State</label><input id="ac_state" placeholder="e.g. Maharashtra"></div>
+      <div class="field"><label>Address</label><textarea id="ac_address" placeholder="Street, landmark, etc."></textarea></div>
+      <div class="field"><label>Business Type</label><input id="ac_btype"></div>
+      <div class="field"><label>Customer Type</label>
+        <select id="ac_ctype"><option>New Lead</option><option>Existing Customer</option></select></div>
+      <div class="field"><label>Source</label><input id="ac_source" placeholder="Referral / Website / Cold Call..."></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitAddCustomer()">Add</button>
+      </div>
+    </div></div>`;
+}
+async function submitAddCustomer() {
+  const p = {
+    customerName: document.getElementById("ac_name").value,
+    region: document.getElementById("ac_region").value,
+    contactPerson: document.getElementById("ac_contact").value,
+    phone: document.getElementById("ac_phone").value,
+    email: document.getElementById("ac_email").value,
+    town: document.getElementById("ac_town").value,
+    district: document.getElementById("ac_district").value,
+    state: document.getElementById("ac_state").value,
+    address: document.getElementById("ac_address").value,
+    businessType: document.getElementById("ac_btype").value,
+    customerType: document.getElementById("ac_ctype").value,
+    source: document.getElementById("ac_source").value
+  };
+  if (!p.customerName || !p.region) { toast("Name and Region are required", true); return; }
+  try {
+    await apiPost("addCustomer", p);
+    toast("Customer added");
+    closeModal();
+    loadAdminCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ================= ADMIN: BULK UPLOAD ================= */
+let BULK_ROWS = [];        // final rows (after overrides applied), sent on Import
+let BULK_RAW_ROWS = [];    // rows as parsed from the file, before overrides
+let BULK_HEADERS = [];
+
+function openBulkUploadModal() {
+  BULK_ROWS = [];
+  BULK_RAW_ROWS = [];
+  BULK_HEADERS = [];
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal" style="width:560px;">
+      <h3>Bulk Upload Customers</h3>
+      <div class="sub">Import a customer list from Excel (.xlsx) or CSV — all rows come in as Unassigned; assign them from the list afterwards</div>
+      <div class="field">
+        <label>File</label>
+        <input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" onchange="handleBulkFile(event)">
+      </div>
+      <div class="field">
+        <label>Region</label>
+        <input id="bulkRegionOverride" placeholder="Leave blank to use the Region column from the file" oninput="recomputeBulkRows()">
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">If your file doesn't have a Region column (or you just want to set one for the whole batch), type it here — it'll apply to every row.</div>
+      </div>
+      <div class="field">
+        <label>Customer Type</label>
+        <select id="bulkTypeOverride" onchange="recomputeBulkRows()">
+          <option value="">Use value from file (default: New Lead)</option>
+          <option value="New Lead">Force all rows: New Lead</option>
+          <option value="Existing Customer">Force all rows: Existing Customer</option>
+        </select>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
+        Expected columns (any order, header names are flexible): <b>Customer Name</b>, Region, Town, District, State, Address, Contact Person, Phone, Email, Business Type, Customer Type (New Lead / Existing Customer), Source. Rows matching an existing customer's Name + Town + Phone (or duplicated within the file) are skipped automatically.<br>
+        <a href="#" onclick="downloadBulkTemplate(); return false;">Download a blank template (.csv)</a>
+      </div>
+      <div id="bulkPreviewHost"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" id="bulkImportBtn" onclick="submitBulkImport()" disabled>Import</button>
+      </div>
+    </div></div>`;
+}
+
+function handleBulkFile(evt) {
+  const file = evt.target.files[0];
+  const host = document.getElementById("bulkPreviewHost");
+  const btn = document.getElementById("bulkImportBtn");
+  if (!file) return;
+  host.innerHTML = `<div class="empty">Reading file…</div>`;
+  btn.disabled = true;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      // Read as raw rows first (not objects) so we can find the real header row even if
+      // there's a title row, blank rows, or merged cells above the actual column headers.
+      const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", blankrows: false });
+      const headerRowIndex = findHeaderRowIndex(raw);
+      if (headerRowIndex === -1) {
+        BULK_RAW_ROWS = []; BULK_ROWS = [];
+        const firstRows = raw.slice(0, 3).map(r => (r || []).filter(c => String(c).trim() !== "").join(" | "));
+        host.innerHTML = `<div class="config-banner">Couldn't find a header row with a recognizable <b>Customer Name</b> column in the first 10 rows.<br><br>
+          First few rows read from the file:<br>${firstRows.map(r => `<code style="font-size:11px;">${r || '(blank)'}</code>`).join("<br>")}<br><br>
+          Rename your header row's name column to include "Customer Name" (or "Name"), or download the template above and copy your data into it.</div>`;
+        btn.disabled = true;
+        return;
+      }
+      const headers = raw[headerRowIndex].map(h => String(h || "").trim());
+      const dataRows = raw.slice(headerRowIndex + 1);
+      const json = dataRows
+        .map(r => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? r[i] : ""; });
+          return obj;
+        })
+        .filter(r => Object.values(r).some(v => String(v).trim() !== ""));
+      BULK_HEADERS = headers;
+      BULK_RAW_ROWS = json.map(normalizeBulkRow);
+      recomputeBulkRows();
+    } catch (err) {
+      host.innerHTML = `<div class="config-banner">Couldn't read that file: ${err.message}</div>`;
+    }
+  };
+  reader.onerror = function() { host.innerHTML = `<div class="config-banner">Couldn't read that file.</div>`; };
+  reader.readAsArrayBuffer(file);
+}
+
+// Scans the first 10 rows for one that contains a recognizable name-like cell, so a title
+// row (e.g. "Customer List - July 2026") above the real headers doesn't break parsing.
+// Region is intentionally not required here — it can be supplied via the Region field instead.
+function findHeaderRowIndex(raw) {
+  const nameKeys = ["customername", "name", "clientname", "companyname", "accountname", "businessname"];
+  for (let i = 0; i < Math.min(raw.length, 10); i++) {
+    const cells = (raw[i] || []).map(c => String(c || "").toLowerCase().replace(/[^a-z]/g, ""));
+    if (cells.some(c => nameKeys.includes(c))) return i;
+  }
+  return -1;
+}
+
+// Re-applies the Region / Customer Type override fields on top of the raw parsed rows and
+// refreshes the preview. Called after a file loads, and again whenever either override changes.
+// Same normalization the backend uses, so the preview's duplicate count matches what
+// actually gets skipped on import.
+function dedupeKey(name, town, phone) {
+  const normName = String(name || '').trim().toLowerCase();
+  const normTown = String(town || '').trim().toLowerCase();
+  const normPhone = String(phone || '').replace(/\D/g, '');
+  return normName + "|" + normTown + "|" + normPhone;
+}
+
+// Mirrors Code.gs's extractTownDistrictFromAddress() — best-effort text heuristic, not a real
+// geocoder. Kept in sync so the bulk-upload preview's duplicate count matches what the server
+// will actually do once it auto-fills blank Town/District from Address on import.
+function extractTownDistrictFromAddress(address) {
+  address = String(address || '').trim();
+  if (!address) return { town: '', district: '' };
+  address = address.replace(/-?\s*\d{5,6}\s*$/, '').trim();
+  const parts = address.split(',')
+    .map(s => s.trim())
+    .filter(s => s && !/^\d+$/.test(s) && s.length > 2);
+  if (parts.length >= 2) return { town: parts[parts.length - 1], district: parts[parts.length - 2] };
+  if (parts.length === 1) return { town: parts[0], district: '' };
+  return { town: '', district: '' };
+}
+
+// Mirrors Code.gs's STATE_DISPLAY_NAME + extractStateFromAddress() — kept in sync so the bulk
+// upload preview shows the same State guess the server will actually save on import.
+const STATE_DISPLAY_NAME = {
+  "jammu and kashmir": "Jammu and Kashmir", "jammu & kashmir": "Jammu and Kashmir", "ladakh": "Ladakh",
+  "himachal pradesh": "Himachal Pradesh", "punjab": "Punjab", "chandigarh": "Chandigarh",
+  "haryana": "Haryana", "new delhi": "Delhi", "delhi": "Delhi", "rajasthan": "Rajasthan",
+  "uttar pradesh": "Uttar Pradesh", "uttarakhand": "Uttarakhand", "madhya pradesh": "Madhya Pradesh", "chhattisgarh": "Chhattisgarh",
+  "bihar": "Bihar", "jharkhand": "Jharkhand", "odisha": "Odisha", "orissa": "Odisha", "west bengal": "West Bengal",
+  "goa": "Goa", "gujarat": "Gujarat", "maharashtra": "Maharashtra",
+  "dadra and nagar haveli": "Dadra and Nagar Haveli and Daman and Diu", "daman and diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "andhra pradesh": "Andhra Pradesh", "telangana": "Telangana", "karnataka": "Karnataka",
+  "kerala": "Kerala", "tamil nadu": "Tamil Nadu", "puducherry": "Puducherry", "pondicherry": "Puducherry",
+  "andaman and nicobar": "Andaman and Nicobar Islands", "lakshadweep": "Lakshadweep",
+  "assam": "Assam", "arunachal pradesh": "Arunachal Pradesh", "manipur": "Manipur",
+  "meghalaya": "Meghalaya", "mizoram": "Mizoram", "nagaland": "Nagaland", "sikkim": "Sikkim",
+  "tripura": "Tripura"
+};
+function extractStateFromAddress(address) {
+  address = String(address || '').toLowerCase();
+  if (!address) return '';
+  const names = Object.keys(STATE_DISPLAY_NAME).sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp('\\b' + escaped + '\\b').test(address)) return STATE_DISPLAY_NAME[name];
+  }
+  return '';
+}
+
+function recomputeBulkRows() {
+  if (!BULK_RAW_ROWS.length) return;
+  const regionOverride = (document.getElementById("bulkRegionOverride")?.value || "").trim();
+  const typeOverride = document.getElementById("bulkTypeOverride")?.value || "";
+  const merged = BULK_RAW_ROWS.map(r => {
+    let town = r.town, district = r.district;
+    if (!town || !district) {
+      const guess = extractTownDistrictFromAddress(r.address);
+      if (!town && guess.town) town = guess.town;
+      if (!district && guess.district) district = guess.district;
+    }
+    let state = r.state;
+    if (!state) state = extractStateFromAddress(r.address);
+    return { ...r, region: regionOverride || r.region, customerType: typeOverride || r.customerType, town, district, state };
+  });
+
+  const existingKeys = new Set((CACHE.customers || []).map(c => dedupeKey(c.CustomerName, c.Town, c.Phone)));
+  const seen = new Set();
+  let duplicateCount = 0;
+  const valid = [];
+  merged.forEach(r => {
+    if (!r.customerName || !r.region) return; // counted as "missing name/region" in the preview
+    const key = dedupeKey(r.customerName, r.town, r.phone);
+    if (existingKeys.has(key) || seen.has(key)) { duplicateCount++; return; }
+    seen.add(key);
+    valid.push(r);
+  });
+
+  BULK_ROWS = valid;
+  renderBulkPreview(BULK_RAW_ROWS.length, BULK_ROWS, BULK_HEADERS, duplicateCount);
+}
+
+function normalizeBulkRow(row) {
+  const get = (...wanted) => {
+    for (const key of Object.keys(row)) {
+      const norm = key.toLowerCase().replace(/[^a-z]/g, "");
+      if (wanted.includes(norm)) return row[key];
+    }
+    return "";
+  };
+  return {
+    customerName: String(get("customername", "name", "clientname", "companyname", "accountname", "businessname")).trim(),
+    region: String(get("region")).trim(),
+    contactPerson: String(get("contactperson", "contact")).trim(),
+    phone: String(get("phone", "phonenumber", "mobile", "mobilenumber")).trim(),
+    email: String(get("email")).trim(),
+    town: String(get("town", "city")).trim(),
+    district: String(get("district")).trim(),
+    state: String(get("state")).trim(),
+    address: String(get("address", "fulladdress")).trim(),
+    businessType: String(get("businesstype", "industry")).trim(),
+    customerType: String(get("customertype", "type")).trim() || "New Lead",
+    source: String(get("source")).trim()
+  };
+}
+
+function renderBulkPreview(totalParsed, rows, headers, duplicateCount) {
+  const host = document.getElementById("bulkPreviewHost");
+  const btn = document.getElementById("bulkImportBtn");
+  duplicateCount = duplicateCount || 0;
+  if (rows.length === 0) {
+    if (duplicateCount > 0 && duplicateCount === totalParsed) {
+      host.innerHTML = `<div class="config-banner">All ${totalParsed} row(s) already exist (matched by Customer Name + Town + Phone against your current list or against each other) — nothing new to import.</div>`;
+    } else {
+      host.innerHTML = `<div class="config-banner">Found a header row, but none of the ${totalParsed} data row(s) ended up with both a Customer Name and a Region — either add a Region column to the file, or type one into the Region field above to apply it to the whole batch.<br><br>
+        Detected columns: ${(headers || []).filter(Boolean).join(", ") || '(none)'}</div>`;
+    }
+    btn.disabled = true;
+    return;
+  }
+  const preview = rows.slice(0, 5);
+  const skipped = totalParsed - rows.length - duplicateCount;
+  host.innerHTML = `
+    <div style="font-size:12px;margin-bottom:8px;"><b>${rows.length}</b> of ${totalParsed} row(s) will be imported as Unassigned.${skipped > 0 ? ` (${skipped} skipped — missing name/region)` : ''}${duplicateCount > 0 ? ` (${duplicateCount} skipped as duplicates — same Name+Town+Phone already in your list or in this file)` : ''}</div>
+    <table><thead><tr><th>Name</th><th>Region</th><th>Type</th><th>Contact</th></tr></thead>
+    <tbody>${preview.map(r => `<tr><td>${r.customerName}</td><td>${r.region}</td><td>${r.customerType}</td><td>${r.contactPerson || ''}</td></tr>`).join("")}</tbody></table>
+    ${rows.length > 5 ? `<div style="font-size:11px;color:var(--muted);margin-top:6px;">+ ${rows.length - 5} more row(s) not shown</div>` : ''}
+  `;
+  btn.disabled = false;
+}
+
+async function submitBulkImport() {
+  const btn = document.getElementById("bulkImportBtn");
+  if (!BULK_ROWS.length) return;
+  btn.disabled = true;
+  btn.textContent = "Importing…";
+  try {
+    // Region and Customer Type overrides are already merged into BULK_ROWS by recomputeBulkRows().
+    const r = await apiPost("bulkAddCustomers", { customers: BULK_ROWS });
+    toast(`${r.addedCount} customer(s) imported as Unassigned${r.skippedCount ? `, ${r.skippedCount} skipped` : ''}${r.duplicateCount ? `, ${r.duplicateCount} duplicate(s) skipped` : ''}`);
+    closeModal();
+    loadAdminCustomers();
+  } catch (e) {
+    toast(e.message, true);
+    btn.disabled = false;
+    btn.textContent = "Import";
+  }
+}
+
+function downloadBulkTemplate() {
+  const headers = ["Customer Name","Region","Town","District","State","Address","Contact Person","Phone","Email","Business Type","Customer Type","Source"];
+  const example = ["Acme Foods Pvt Ltd","North","Andheri","Mumbai Suburban","Maharashtra","123 Industrial Estate Rd","Contact Name","9800000000","name@example.com","Food & Retail","New Lead","Referral"];
+  const csv = headers.join(",") + "\n" + example.join(",") + "\n";
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "customer_upload_template.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ================= ADMIN: TEAM ================= */
+async function loadAdminUsers() {
+  const panel = document.getElementById("panel-users");
+  panel.innerHTML = `<div class="empty">Loading team…</div>`;
+  try {
+    const users = await apiGet("getUsers", {});
+    CACHE.users = users;
+    panel.innerHTML = `
+      <div class="toolbar" style="justify-content:space-between;">
+        <button class="btn-secondary" style="color:var(--danger);border-color:var(--danger);" onclick="openResetDataModal()">🗑 Reset</button>
+        <button class="btn-accent" style="border-radius:7px;padding:9px 16px;font-size:13px;font-weight:600;" onclick="openAddUserModal()">+ Add Team Member</button>
+      </div>
+      <table><thead><tr><th>Name</th><th>Role</th><th>Region</th><th>Email</th><th>PIN</th><th>Active</th><th>Actions</th></tr></thead>
+      <tbody>${users.map(u => `<tr>
+        <td>${u.Name}</td><td>${roleLabel(u.Role)}</td><td>${(u.Region||'').split(',').filter(Boolean).join(', ') || '—'}</td><td>${u.Email}</td><td>${u.PIN}</td>
+        <td>${u.Active === "Y" ? '<span class="badge badge-high">Active</span>' : '<span class="badge badge-notinterested">Inactive</span>'}</td>
+        <td class="row-actions">
+          <button class="btn-sm" onclick="openEditUserModal('${u.UserID}')">Edit</button>
+          <button class="btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteUserRow('${u.UserID}','${escapeQ(u.Name)}')">Delete</button>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="7" class="empty">No team members yet</td></tr>`}</tbody></table>
+    `;
+  } catch (e) {
+    panel.innerHTML = `<div class="config-banner">Couldn't load team: ${e.message}</div>`;
+  }
+}
+
+// Full data reset — deletes ALL rows in the categories selected below, not just demo/sample data.
+// Gated behind checkboxes AND a typed confirmation word, since this is irreversible on live data.
+function openResetDataModal() {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3 style="color:var(--danger);">Reset Data</h3>
+      <div class="sub">Permanently deletes ALL rows in the categories you pick — this is not limited to sample/demo data</div>
+      <div style="font-size:13px;line-height:1.6;margin-bottom:6px;color:var(--text);">
+        <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;font-weight:normal;cursor:pointer;">
+          <input type="checkbox" id="rst_customers" style="width:auto;margin-top:3px;">
+          <span><b>Customer list</b> — every customer currently in the sheet, assigned or not</span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;font-weight:normal;cursor:pointer;">
+          <input type="checkbox" id="rst_users" style="width:auto;margin-top:3px;">
+          <span><b>Team members</b> — every user except your own account, which is always kept so you don't get locked out</span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;font-weight:normal;cursor:pointer;">
+          <input type="checkbox" id="rst_activity" style="width:auto;margin-top:3px;">
+          <span><b>All activity</b> — every call log, lead feedback, sales pipeline lead, and service feedback entry</span>
+        </label>
+        <div class="config-banner" style="margin-top:6px;">This cannot be undone from the app. Google Sheets' version history (File &gt; Version history) is your only safety net — consider checking it works before continuing.</div>
+        <div class="field" style="margin-top:14px;">
+          <label>Type <b>RESET</b> to confirm</label>
+          <input id="rst_confirm" placeholder="RESET" oninput="document.getElementById('rstConfirmBtn').disabled = this.value.trim() !== 'RESET'">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" id="rstConfirmBtn" style="background:var(--danger);" onclick="submitResetData()" disabled>Delete Selected Data</button>
+      </div>
+    </div></div>`;
+}
+async function submitResetData() {
+  const removeUsers = document.getElementById("rst_users").checked;
+  const removeCustomers = document.getElementById("rst_customers").checked;
+  const removeActivity = document.getElementById("rst_activity").checked;
+  if (!removeUsers && !removeCustomers && !removeActivity) { toast("Select at least one item to remove", true); return; }
+  if (document.getElementById("rst_confirm").value.trim() !== "RESET") return;
+  if (!confirm("This is the last check: this permanently deletes the selected data and cannot be undone from the app. Continue?")) return;
+  try {
+    const r = await apiPost("resetData", { removeUsers, removeCustomers, removeActivity, currentUserId: CURRENT_USER.userId });
+    toast(`Removed ${r.totalRemoved} row(s) (${r.users} team, ${r.customers} customers, ${r.callActivity + r.leadFeedback + r.salesPipeline + r.existingFeedback} activity/feedback)`);
+    closeModal();
+    loadAdminUsers();
+  } catch (e) { toast(e.message, true); }
+}
+
+// A Telesales's Region cell can hold more than one zone (stored comma-separated, e.g.
+// "North,East") — these checkboxes are how the Admin picks which zones a Telesales can see.
+// Same Users.Region column as always; no sheet schema change. Admins ignore this entirely (they
+// already see every region), so it's just a courtesy to leave it blank for them.
+const REGION_ZONES = ["North", "South", "East", "West", "Central", "Northeast"];
+function regionCheckboxesHtml(selectedCsv, idPrefix) {
+  const selected = new Set((selectedCsv || "").split(",").map(s => s.trim()).filter(Boolean));
+  return REGION_ZONES.map(z => `<label style="display:inline-flex;align-items:center;gap:5px;margin:0 14px 8px 0;font-weight:normal;cursor:pointer;">
+    <input type="checkbox" class="${idPrefix}_zone" value="${z}" ${selected.has(z) ? 'checked' : ''} style="width:auto;">${z}
+  </label>`).join("");
+}
+function getCheckedZones(idPrefix) {
+  return Array.from(document.querySelectorAll(`.${idPrefix}_zone:checked`)).map(cb => cb.value).join(",");
+}
+
+function openAddUserModal() {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Add Team Member</h3>
+      <div class="sub">Creates a new login for the app</div>
+      <div class="field"><label>Name</label><input id="u_name"></div>
+      <div class="field"><label>Role</label>
+        <select id="u_role"><option value="Telecaller">Telesales</option><option value="Admin">Admin</option></select></div>
+      <div class="field">
+        <label>Regions this Telesales can see</label>
+        <div>${regionCheckboxesHtml("", "u_region")}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">Ignored for Admins — Admins always see every region and every customer. Pick one or more zones so this Telesales sees any customer in those regions, plus anything individually assigned to them.</div>
+      </div>
+      <div class="field"><label>Email</label><input id="u_email"></div>
+      <div class="field"><label>PIN (4 digits — leave blank to auto-generate)</label><input id="u_pin" placeholder="e.g. 2004"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitAddUser()">Add</button>
+      </div>
+    </div></div>`;
+}
+async function submitAddUser() {
+  const p = {
+    name: document.getElementById("u_name").value,
+    role: document.getElementById("u_role").value,
+    region: getCheckedZones("u_region"),
+    email: document.getElementById("u_email").value,
+    pin: document.getElementById("u_pin").value
+  };
+  if (!p.name) { toast("Name is required", true); return; }
+  try {
+    const u = await apiPost("addUser", p);
+    toast(`${u.Name} added — PIN ${u.PIN}`);
+    closeModal();
+    loadAdminUsers();
+  } catch (e) { toast(e.message, true); }
+}
+
+function openEditUserModal(userId) {
+  const u = CACHE.users.find(x => x.UserID === userId);
+  if (!u) { toast("User not found", true); return; }
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Edit ${u.Name}</h3>
+      <div class="field"><label>Name</label><input id="eu_name" value="${u.Name}"></div>
+      <div class="field"><label>Role</label>
+        <select id="eu_role">
+          <option value="Telecaller" ${u.Role==='Telecaller'?'selected':''}>Telesales</option>
+          <option value="Admin" ${u.Role==='Admin'?'selected':''}>Admin</option>
+          ${u.Role==='SalesRep' ? `<option value="SalesRep" selected>Sales Rep (retired role — kept as-is)</option>` : ''}
+        </select></div>
+      <div class="field">
+        <label>Regions this Telesales can see</label>
+        <div>${regionCheckboxesHtml(u.Region, "eu_region")}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">Ignored for Admins — Admins always see every region and every customer.</div>
+      </div>
+      <div class="field"><label>Email</label><input id="eu_email" value="${u.Email||''}"></div>
+      <div class="field"><label>PIN</label><input id="eu_pin" value="${u.PIN||''}"></div>
+      <div class="field"><label>Status</label>
+        <select id="eu_active"><option value="Y" ${u.Active==='Y'?'selected':''}>Active</option><option value="N" ${u.Active==='N'?'selected':''}>Inactive</option></select></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitEditUser('${userId}')">Save</button>
+      </div>
+    </div></div>`;
+}
+async function submitEditUser(userId) {
+  const p = {
+    userId,
+    name: document.getElementById("eu_name").value,
+    role: document.getElementById("eu_role").value,
+    region: getCheckedZones("eu_region"),
+    email: document.getElementById("eu_email").value,
+    pin: document.getElementById("eu_pin").value,
+    active: document.getElementById("eu_active").value
+  };
+  try {
+    await apiPost("updateUser", p);
+    toast("Team member updated");
+    closeModal();
+    loadAdminUsers();
+  } catch (e) { toast(e.message, true); }
+}
+async function deleteUserRow(userId, name) {
+  if (!confirm(`Remove ${name}? Any customers or leads already assigned to them will keep showing this ID until reassigned. Consider setting them Inactive instead if they still have active work.`)) return;
+  try {
+    await apiPost("deleteUser", { userId });
+    toast(`${name} removed`);
+    loadAdminUsers();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ================= TELECALLER: MY CUSTOMERS ================= */
+async function loadMyCustomers() {
+  const panel = document.getElementById("panel-mycustomers");
+  panel.innerHTML = `<div class="empty">Loading your customers…</div>`;
+  try {
+    const customers = await apiGet("getCustomers", { role: "Telecaller", userId: CURRENT_USER.userId });
+    CACHE.customers = customers;
+    panel.innerHTML = `
+      <div class="section-title">My Assigned Customers (${customers.length})</div>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Name</th><th>Region</th><th>Town</th><th>District</th><th>State</th><th>Address</th><th>Type</th><th>Contact</th><th>Status</th><th>Actions</th>
+      </tr></thead><tbody>
+        ${customers.map(c => `<tr>
+          <td>${c.CustomerName}${callOutcomeBadge(c)}</td>
+          <td>${c.Region}</td>
+          <td>${c.Town || '—'}</td>
+          <td>${c.District || '—'}</td>
+          <td>${c.State || '—'}</td>
+          <td class="addr-cell">${c.Address || '—'}</td>
+          <td>${c.CustomerType}</td>
+          <td>${c.ContactPerson||''}<br><span style="color:var(--muted)">${c.Phone||''}</span></td>
+          <td>${statusBadge(c.Status)}</td>
+          <td class="row-actions">
+            <button class="btn-sm" onclick="openCallModal('${c.CustomerID}','${escapeQ(c.CustomerName)}')">Log Call</button>
+            <button class="btn-sm" onclick="openFeedbackModal('${c.CustomerID}','${escapeQ(c.CustomerName)}')">Lead Feedback</button>
+            ${c.CustomerType === "Existing Customer" ? `<button class="btn-sm" onclick="openExistingFeedbackModal('${c.CustomerID}','${escapeQ(c.CustomerName)}')">Service Feedback</button>` : ''}
+          </td>
+        </tr>`).join("") || `<tr><td colspan="9" class="empty">No customers assigned to you yet — check with your Admin</td></tr>`}
+      </tbody></table></div>
+    `;
+  } catch (e) {
+    panel.innerHTML = `<div class="config-banner">Couldn't load your customers: ${e.message}</div>`;
+  }
+}
+function escapeQ(s) { return String(s||'').replace(/'/g, "\\'"); }
+function escapeAttr(s) { return String(s||'').replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+
+function openCallModal(customerId, name) {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Log Call — ${name}</h3>
+      <div class="sub">Record the outcome of this call attempt</div>
+      <div class="field"><label>Call Outcome</label>
+        <select id="cl_outcome"><option>Not Connected</option><option>Connected</option><option>No Answer</option><option>Busy</option><option>Switched Off</option><option>Callback Requested</option><option>Wrong Number</option></select></div>
+      <div class="field"><label>Engagement Level</label>
+        <select id="cl_eng"><option>High</option><option>Medium</option><option>Low</option><option>None</option></select></div>
+      <div class="field"><label>Notes</label><textarea id="cl_notes"></textarea></div>
+      <div class="field"><label>Next Follow-up Date</label><input id="cl_next" type="date"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitCall('${customerId}')">Save</button>
+      </div>
+    </div></div>`;
+}
+async function submitCall(customerId) {
+  try {
+    await apiPost("logCallActivity", {
+      customerId, telecallerId: CURRENT_USER.userId,
+      callOutcome: document.getElementById("cl_outcome").value,
+      engagementLevel: document.getElementById("cl_eng").value,
+      notes: document.getElementById("cl_notes").value,
+      nextFollowUpDate: document.getElementById("cl_next").value
+    });
+    toast("Call logged"); closeModal(); loadMyCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+
+function openFeedbackModal(customerId, name) {
+  const c = (CACHE.customers || []).find(x => x.CustomerID === customerId) || {};
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Lead Feedback — ${name}</h3>
+      <div class="sub">Prospect's reaction to the EMS solution pitch</div>
+      <div class="field"><label>Interest Level</label>
+        <select id="fb_interest"><option>Very Interested</option><option>Somewhat Interested</option><option>Not Interested</option></select></div>
+      <div class="field"><label>Feedback Notes</label><textarea id="fb_notes"></textarea></div>
+      <div class="field"><label>Mark as Potential Lead?</label>
+        <select id="fb_lead" onchange="toggleLeadContactFields(this.value)"><option value="N">No</option><option value="Y">Yes — escalate to Sales</option></select></div>
+      <div id="fb_contact_block" class="hidden">
+        <div class="sub" style="margin-top:-6px;">Confirm the contact details before this lead is escalated</div>
+        <div class="field"><label>Contact Name</label><input id="fb_contact" value="${escapeAttr(c.ContactPerson||'')}"></div>
+        <div class="field"><label>Email</label><input id="fb_email" value="${escapeAttr(c.Email||'')}"></div>
+        <div class="field"><label>Phone</label><input id="fb_phone" value="${escapeAttr(c.Phone||'')}"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitFeedback('${customerId}')">Save</button>
+      </div>
+    </div></div>`;
+}
+function toggleLeadContactFields(val) {
+  const block = document.getElementById("fb_contact_block");
+  if (block) block.classList.toggle("hidden", val !== "Y");
+}
+async function submitFeedback(customerId) {
+  try {
+    const isLead = document.getElementById("fb_lead").value === "Y";
+    if (isLead) {
+      await apiPost("updateCustomerContact", {
+        customerId,
+        contactPerson: document.getElementById("fb_contact").value,
+        email: document.getElementById("fb_email").value,
+        phone: document.getElementById("fb_phone").value
+      });
+    }
+    await apiPost("submitLeadFeedback", {
+      customerId, telecallerId: CURRENT_USER.userId,
+      interestLevel: document.getElementById("fb_interest").value,
+      notes: document.getElementById("fb_notes").value,
+      isPotentialLead: isLead
+    });
+    toast(isLead ? "Feedback saved — escalated to Sales" : "Feedback saved");
+    closeModal(); loadMyCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+
+function openExistingFeedbackModal(customerId, name) {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Service Feedback — ${name}</h3>
+      <div class="sub">Check-in on solution performance for an existing customer</div>
+      <div class="field"><label>Performance Rating (1-5)</label>
+        <select id="ef_rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div>
+      <div class="field"><label>Satisfaction Level</label>
+        <select id="ef_sat"><option>Very Satisfied</option><option>Satisfied</option><option>Neutral</option><option>Dissatisfied</option><option>Very Dissatisfied</option></select></div>
+      <div class="field"><label>Comments</label><textarea id="ef_comments"></textarea></div>
+      <div class="field"><label>Flag an Issue?</label>
+        <select id="ef_issue"><option value="N">No</option><option value="Y">Yes</option></select></div>
+      <div class="field"><label>Issue Description (if any)</label><textarea id="ef_issuedesc"></textarea></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitExistingFeedback('${customerId}')">Save</button>
+      </div>
+    </div></div>`;
+}
+async function submitExistingFeedback(customerId) {
+  try {
+    await apiPost("submitExistingFeedback", {
+      customerId, telecallerId: CURRENT_USER.userId,
+      rating: document.getElementById("ef_rating").value,
+      satisfactionLevel: document.getElementById("ef_sat").value,
+      comments: document.getElementById("ef_comments").value,
+      issueFlag: document.getElementById("ef_issue").value === "Y",
+      issueDescription: document.getElementById("ef_issuedesc").value
+    });
+    toast("Feedback saved"); closeModal(); loadMyCustomers();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ================= TELECALLER: MY KPI ================= */
+function shortDate(dateStr) {
+  const dt = new Date(dateStr + "T00:00:00");
+  return dt.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+}
+
+async function loadMyKPI() {
+  const panel = document.getElementById("panel-mykpi");
+  panel.innerHTML = `<div class="empty">Loading your performance…</div>`;
+  try {
+    const [k, daily] = await Promise.all([
+      apiGet("getKPIs", { role: "Telecaller", userId: CURRENT_USER.userId }),
+      apiGet("getDailyProgress", { role: "Telecaller", userId: CURRENT_USER.userId, days: 14 })
+    ]);
+    panel.innerHTML = `
+      <div class="cards-row">
+        <div class="stat-card"><div class="num">${k.assignedCustomers}</div><div class="label">Assigned Customers</div></div>
+        <div class="stat-card"><div class="num">${k.callsMade}</div><div class="label">Calls Made</div></div>
+        <div class="stat-card"><div class="num">${k.connectRate}%</div><div class="label">Connect Rate</div></div>
+        <div class="stat-card"><div class="num">${k.leadsGenerated}</div><div class="label">Leads Generated</div></div>
+        <div class="stat-card"><div class="num">${k.leadConversionRate}%</div><div class="label">Lead Conversion Rate</div></div>
+        <div class="stat-card"><div class="num">${k.avgEngagementScore}/3</div><div class="label">Avg Engagement Score</div></div>
+        <div class="stat-card"><div class="num">${k.existingCustomerChecks}</div><div class="label">Existing Customer Check-ins</div></div>
+        <div class="stat-card"><div class="num">${k.avgExistingCustomerRating || '—'}</div><div class="label">Avg Customer Rating</div></div>
+      </div>
+      <div class="section-title">Daily Progress (last 14 days)</div>
+      <div class="chart-box" style="margin-bottom:16px;"><canvas id="myDailyChart" height="90"></canvas></div>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Date</th><th>Calls Made</th><th>Connected</th><th>Leads Generated</th>
+      </tr></thead><tbody>
+        ${daily.slice().reverse().map(d => `<tr>
+          <td>${shortDate(d.date)}</td>
+          <td>${d.callsMade}</td>
+          <td>${d.callsConnected}</td>
+          <td>${d.leadsGenerated}</td>
+        </tr>`).join("")}
+      </tbody></table></div>
+      <div class="charts-row" style="margin-top:22px;">
+        <div class="chart-box"><h4>Engagement Score</h4><canvas id="myEngChart"></canvas></div>
+        <div class="chart-box"><h4>Lead Feedback Score</h4><canvas id="myFbChart"></canvas></div>
+      </div>
+    `;
+    new Chart(document.getElementById("myDailyChart"), {
+      type: "bar",
+      data: {
+        labels: daily.map(d => shortDate(d.date)),
+        datasets: [
+          { label: "Calls Made", data: daily.map(d => d.callsMade), backgroundColor: "#16694f" },
+          { label: "Connected", data: daily.map(d => d.callsConnected), backgroundColor: "#e8a33d" },
+          { label: "Leads Generated", data: daily.map(d => d.leadsGenerated), backgroundColor: "#2d6ca3" }
+        ]
+      },
+      options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { position: "bottom" } } }
+    });
+    new Chart(document.getElementById("myEngChart"), {
+      type:"doughnut",
+      data:{ labels:["Score (of 3)","Remaining"], datasets:[{ data:[k.avgEngagementScore, 3-k.avgEngagementScore], backgroundColor:["#16694f","#e1e6e3"] }]},
+      options:{plugins:{legend:{display:false}}}
+    });
+    new Chart(document.getElementById("myFbChart"), {
+      type:"doughnut",
+      data:{ labels:["Score (of 3)","Remaining"], datasets:[{ data:[k.avgLeadFeedbackScore, 3-k.avgLeadFeedbackScore], backgroundColor:["#e8a33d","#e1e6e3"] }]},
+      options:{plugins:{legend:{display:false}}}
+    });
+  } catch (e) {
+    panel.innerHTML = `<div class="config-banner">Couldn't load your performance: ${e.message}</div>`;
+  }
+}
+
+/* ================= ADMIN: SALES PIPELINE ================= */
+// Replaces the old per-Sales-Rep "My Leads" tab now that the Sales Rep role is retired — every
+// qualified lead lands here for the Admin to work, regardless of who escalated it.
+async function loadAdminPipeline() {
+  const panel = document.getElementById("panel-pipeline");
+  panel.innerHTML = `<div class="empty">Loading sales pipeline…</div>`;
+  try {
+    const leads = await apiGet("getAdminSalesPipeline", {});
+    CACHE.leads = leads;
+    const won = leads.filter(l => l.status === "Won").length;
+    const lost = leads.filter(l => l.status === "Lost").length;
+    const open = leads.length - won - lost;
+    panel.innerHTML = `
+      <div class="cards-row">
+        <div class="stat-card"><div class="num">${leads.length}</div><div class="label">Total Leads</div></div>
+        <div class="stat-card"><div class="num">${open}</div><div class="label">Open</div></div>
+        <div class="stat-card"><div class="num">${won}</div><div class="label">Won</div></div>
+        <div class="stat-card"><div class="num">${lost}</div><div class="label">Lost</div></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn-secondary" onclick="mergeDuplicatePipelineLeads()">🧹 Merge Duplicate Leads</button>
+      </div>
+      <div class="section-title">Sales Pipeline (${leads.length})</div>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Customer</th><th>Region</th><th>Contact</th><th>Telesales</th><th>Status</th><th>Notes</th><th>Received</th><th>Actions</th>
+      </tr></thead>
+      <tbody>${leads.map(l => `<tr>
+        <td>${l.customerName}</td><td>${l.region}</td>
+        <td>${l.contactPerson||''}<br><span style="color:var(--muted)">${l.phone||''}</span></td>
+        <td>${l.telecallerName || '—'}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td style="max-width:220px;">${l.notes||''}</td>
+        <td>${fmtDate(l.receivedDate)}</td>
+        <td class="row-actions">
+          <button class="btn-sm" onclick="openAddLeadModal('${l.leadId}')">+ Add Lead</button>
+          <button class="btn-sm" onclick="openRelinkModal('${l.leadId}','${escapeQ(l.customerName)}')">🔗 Relink</button>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="8" class="empty">No qualified leads yet — they'll show up here once a Telesales marks a customer as a Potential Lead</td></tr>`}
+      </tbody></table></div>
+    `;
+  } catch (e) {
+    panel.innerHTML = `<div class="config-banner">Couldn't load the sales pipeline: ${e.message}</div>`;
+  }
+}
+async function mergeDuplicatePipelineLeads() {
+  if (!confirm("Merge duplicate pipeline leads?\n\nFor any customer with more than one open lead, this keeps the earliest and removes the rest. Leads already marked Won or Lost are never touched.")) return;
+  try {
+    const r = await apiPost("mergeDuplicatePipelineLeads", {});
+    if (r.removedCount === 0) {
+      toast("No duplicate leads found");
+    } else {
+      toast(`Merged ${r.groupsMerged} customer(s) — removed ${r.removedCount} duplicate lead(s)`);
+    }
+    loadAdminPipeline();
+  } catch (e) { toast(e.message, true); }
+}
+// Opens the "+ Add New Lead" hand-off form, pre-filled from the Sales Pipeline entry, and saves
+// straight into the separate "Kimbal Urja Leads" spreadsheet (not this app's own Sheet).
+function openAddLeadModal(leadId) {
+  const lead = (CACHE.leads || []).find(l => l.leadId === leadId);
+  if (!lead) { toast("Lead not found", true); return; }
+  const productOptions = ["EMS 1.0", "EMS 2.0", "EMS 3.0 - BESS"];
+  const stageOptions = ["Conversation", "Explain", "Demo", "Sale", "Lost"];
+  const location = [lead.town, lead.district].filter(Boolean).join(", ");
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>+ Add New Lead</h3>
+      <div class="sub">Sends this lead to the Kimbal Urja Leads tracker (a separate sheet)</div>
+      <div class="field"><label>Contact Name *</label><input id="al_name" value="${escapeAttr(lead.contactPerson||'')}"></div>
+      <div class="field"><label>Company *</label><input id="al_company" value="${escapeAttr(lead.customerName||'')}"></div>
+      <div class="field"><label>Email</label><input id="al_email" value="${escapeAttr(lead.email||'')}"></div>
+      <div class="field"><label>Phone</label><input id="al_phone" value="${escapeAttr(lead.phone||'')}"></div>
+      <div class="field"><label>Location</label><input id="al_location" value="${escapeAttr(location)}"></div>
+      <div class="field"><label>Region *</label><input id="al_region" value="${escapeAttr(lead.region||'')}"></div>
+      <div class="field"><label>Lead Date <span style="font-weight:400;color:var(--muted);">(first contact — used for MOM chart)</span></label><input id="al_leaddate" type="date" value="${today}"></div>
+      <div class="field"><label>Is this person a channel partner?</label>
+        <select id="al_ischannel" onchange="toggleChannelPartnerName(this.value)"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+      <div id="al_channel_name_field" class="hidden field"><label>Channel Partner Name</label><input id="al_channelname"></div>
+      <div class="field"><label>Product</label>
+        <select id="al_product">${productOptions.map(p=>`<option ${p==='EMS 1.0'?'selected':''}>${p}</option>`).join("")}</select></div>
+      <div class="field"><label>Stage</label>
+        <select id="al_stage">${stageOptions.map(s=>`<option ${s==='Conversation'?'selected':''}>${s}</option>`).join("")}</select></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitAddLeadToTracker('${leadId}')">Save</button>
+      </div>
+    </div></div>`;
+}
+function toggleChannelPartnerName(val) {
+  const f = document.getElementById("al_channel_name_field");
+  if (f) f.classList.toggle("hidden", val !== "Yes");
+}
+async function submitAddLeadToTracker(leadId, force) {
+  const name = document.getElementById("al_name").value.trim();
+  const company = document.getElementById("al_company").value.trim();
+  const region = document.getElementById("al_region").value.trim();
+  if (!name || !company || !region) { toast("Contact Name, Company, and Region are required", true); return; }
+  const payload = {
+    name, company, region,
+    email: document.getElementById("al_email").value,
+    phone: document.getElementById("al_phone").value,
+    location: document.getElementById("al_location").value,
+    leadDate: document.getElementById("al_leaddate").value,
+    isChannelPartner: document.getElementById("al_ischannel").value,
+    channelPartnerName: document.getElementById("al_channelname")?.value || "",
+    product: document.getElementById("al_product").value,
+    stage: document.getElementById("al_stage").value,
+    addedBy: CURRENT_USER.name,
+    pipelineLeadId: leadId,
+    force: !!force
+  };
+  try {
+    const r = await apiPost("addLeadToTracker", payload);
+    toast(`${r.company} added to the Lead Tracker`);
+    closeModal();
+    loadAdminPipeline();
+  } catch (e) {
+    if (e.message.startsWith("DUPLICATE:")) {
+      if (confirm(e.message.replace("DUPLICATE: ", "") + "\n\nAdd anyway?")) {
+        submitAddLeadToTracker(leadId, true);
+      }
+    } else {
+      toast(e.message, true);
+    }
+  }
+}
+
+// Small standalone modal for fixing a lead attached to the wrong customer — separate from the
+// Add New Lead form above, since re-linking is about correcting this app's own Sales Pipeline
+// data (see relinkPipelineLead() in Code.gs), not the external Lead Tracker.
+function openRelinkModal(leadId, name) {
+  document.getElementById("modalHost").innerHTML = `
+    <div class="modal-overlay"><div class="modal">
+      <h3>Re-link Customer — ${name}</h3>
+      <div class="sub">Use this if this lead got attached to the wrong customer (e.g. by a duplicate Customer ID)</div>
+      <div class="field"><label>Search for the correct customer</label>
+        <input id="pl_relink" list="pl_customer_list" placeholder="Search by name, phone, or town…">
+        <datalist id="pl_customer_list"></datalist>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="submitRelink('${leadId}')">Save</button>
+      </div>
+    </div></div>`;
+  loadRelinkOptions();
+}
+async function loadRelinkOptions() {
+  try {
+    if (!CACHE.customers || !CACHE.customers.length) {
+      CACHE.customers = await apiGet("getCustomers", { role: "Admin" });
+    }
+    const list = document.getElementById("pl_customer_list");
+    if (list) {
+      list.innerHTML = CACHE.customers.map(c =>
+        `<option value="${escapeAttr(c.CustomerName)} — ${escapeAttr(c.Town||'')} — ${escapeAttr(c.Phone||'')} — ID:${c.CustomerID}"></option>`
+      ).join("");
+    }
+  } catch (e) { /* re-link search just won't be available if this fails */ }
+}
+function extractRelinkCustomerId() {
+  const val = document.getElementById("pl_relink")?.value || "";
+  const m = val.match(/ID:(\S+)\s*$/);
+  return m ? m[1] : "";
+}
+async function submitRelink(leadId) {
+  const relinkId = extractRelinkCustomerId();
+  if (!relinkId) { toast("Pick a customer from the list first", true); return; }
+  try {
+    await apiPost("relinkPipelineLead", { leadId, customerId: relinkId });
+    toast("Lead re-linked to the correct customer");
+    closeModal(); loadAdminPipeline();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ================= Enter-to-submit ================= */
+document.getElementById("apiUrlInput").addEventListener("keydown", e => { if (e.key === "Enter") saveApiUrl(); });
+document.getElementById("loginPin").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+document.getElementById("loginName").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("loginPin").focus(); });
+
+/* ================= INIT ================= */
+initLoginScreen();
+</script>
+</body>
+</html>
